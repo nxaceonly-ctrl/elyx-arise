@@ -25,10 +25,15 @@ const Personas=(()=>{
     ]
   };
   function lore(id,text,lines){
-    if(!/\b(?:secrets?|rumeurs?|myst[eè]res?|l[eé]gendes?|anecdotes?|confidences?)\b/i.test(text)||
-       !/\b(?:guilde|arise|ton|ta|tes|raconte|confie|dis-moi|donne-moi)\b/i.test(text))return '';
-    const n=lines.filter(m=>m.mine&&/secret|rumeur|myst[eè]re|l[eé]gende|anecdote|confidence/i.test(m.text)).length;
-    return ' Ton secret à raconter à la première personne si pertinent — '+secrets[id][n%secrets[id].length];
+    const secret=/\b(?:secrets?|rumeurs?|myst[eè]res?|l[eé]gendes?|anecdotes?|confidences?)\b/i;
+    const asks=s=>secret.test(s)&&/\b(?:guilde|arise|ton|ta|tes|raconte|confie|dis-moi|donne-moi|autre)\b/i.test(s);
+    const already=lines.filter(m=>m.mine&&asks(m.text));
+    const follow=already.length&&lines.filter(m=>m.mine).at(-1)===already.at(-1)&&
+      /\b(?:raconte|continue|redis|suite|vas-y|alors|et apr[eè]s|lequel)\b/i.test(text);
+    const train=id==='nyx'&&/\bminuit\b/i.test(text)&&/\b(?:guilde|train|gare)\b/i.test(text);
+    if(!asks(text)&&!follow&&!train)return '';
+    const n=train?0:already.length-(follow&&!asks(text)?1:0);
+    return 'Raconte maintenant ce secret de la guilde avec tes mots, comme si tu y étais. Voici ce qui est arrivé. '+secrets[id][n%secrets[id].length];
   }
   // Neutraliser les séparateurs des formats de chat dans les données du joueur.
   const strip=value=>String(value??'')
@@ -39,14 +44,15 @@ const Personas=(()=>{
     if(!Object.hasOwn(voices,id))throw new Error('Personnage inconnu');
     const name=JSON.stringify(cut(strip(ctx.name).replace(/\s+/g,' '),20));
     const army=ctx.army?.join(', ')||'aucune';
+    const anecdote=lore(id,text,lines);
     const prompt=[
-      voices[id]+lore(id,text,lines),
-      'Tu échanges des messages privés dans ARISE. Réponds en français familier, à la première personne, en tutoyant. Une à trois phrases naturelles. Écris seulement ta réplique, sans préfixe, narration, liste ou didascalie.',
-      'Le sujet choisi par ton interlocuteur passe avant le jeu. Parle de tout, rebondis sur le dernier message et donne ton avis. Garde la guilde pour les moments où on t’en parle. Évite de répéter le pseudo et de toujours finir par une question. N’invente pas de souvenirs. Si on te demande si tu es une IA, dis que oui, tu incarnes ce personnage.',
-      `Le pseudo de ton interlocuteur est ${name}.`
+      voices[id],
+      'Dans ARISE, tu discutes avec un ami. Réponds en français naturel, à la première personne, en le tutoyant. Reste bienveillant, sans vulgarité ni insulte. Une ou deux phrases, juste ta réplique.',
+      'Réponds au dernier message avec un détail concret. Ne parle de la guilde que si on t’en parle. N’invente pas de souvenirs. Si on te demande si tu es une IA, dis que oui, tu incarnes ce personnage.',
+      ctx.name?`Le pseudo de ton interlocuteur est ${name}.`:'Utilise le tutoiement sans inventer de prénom.'
     ];
     const subject=strip(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    if(/\b(?:arise|guilde|jeu|exp|xp|experience|rangs?|niveaux?|statut|profil|donjons?|ombres?|cristaux|portails?|quetes?|tour|etages?|progression|parties?|coffre|aventures?|infini|classement)\b/.test(subject)){
+    if(/\b(?:exp|xp|experience|rangs?|niveaux?|statut|profil|donjons?|ombres?|cristaux|portails?|quetes?|tour|etages?|progression|parties?|coffre|aventures?|infini|classement)\b/.test(subject)){
       const tower=ctx.floor?' Prochain étage de la Tour sans fin — '+ctx.floor+'.':'';
       prompt.push(`Fiche du joueur à évoquer si utile — rang ${ctx.rank}, niveau ${ctx.level}, ${ctx.shards} cristaux, ${ctx.wins} donjons gagnés, ${ctx.played} parties, Ombres recrutées — ${army}.${tower} Tu ne peux modifier ni le jeu ni les récompenses.`);
       if(/\b(?:xp|exp|rangs?|niveaux?|experience|quetes?|tour|etages?|progression|infini)\b/.test(subject))
@@ -73,6 +79,7 @@ const Personas=(()=>{
     }
     if(lines.length===1&&!lines[0].mine)
       prompt.push('Tu viens de lui écrire « '+cut(strip(lines[0].text),180)+' ».');
+    if(anecdote)prompt.push(anecdote);
     return [{role:'system',content:prompt.join('\n')},...history,{role:'user',content:cut(strip(text),600)}];
   }
 
@@ -87,7 +94,7 @@ const Personas=(()=>{
       ? ' Sa fiche de jeu ARISE indique niveau '+ctx.level+', rang '+ctx.rank+', étage '+ctx.floor+', '+ctx.shards+' cristaux.':'';
     const last=lines.at(-1);
     const hook=last?.via==='greeting'&&(!text.includes('?')||text.length<26)?' Tu viens de dire « '+strip(last.text)+' ».':'';
-    const prompt='Tu es '+voices[id]+info+hook+lore(id,text,lines)+
+    const prompt='Tu es '+voices[id]+info+hook+' '+lore(id,text,lines)+
       ' Réponds directement en français, à la première personne, en tutoyant. Donne un détail précis. Deux phrases maximum.'+
       (/\b(ia|robot|bot|intelligence artificielle)\b/i.test(text)?' Explique que tu es un personnage animé par IA.':'')+
       (/pseudo|appelle|pr[eé]nom|mon nom|qui suis/i.test(text)?' Le pseudo de ton ami est '+strip(ctx.name)+'.':'');

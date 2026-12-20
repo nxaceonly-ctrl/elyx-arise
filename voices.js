@@ -1,5 +1,5 @@
 'use strict';
-// L’IA locale tourne dans un Worker. Seul un choix explicite active le service distant.
+// L’IA locale tourne dans un Worker. Seul un envoi du joueur contacte le service de dialogue choisi.
 const Voices=(()=>{
   let worker=null,ready=false,task=null,token='';
   const authStorage='arise.router.request';
@@ -82,6 +82,108 @@ const Voices=(()=>{
       return {id:entry.person,draft:entry.draft};
     }finally{clearTimeout(timer)}
   }
+  // Les deux services sans compte ont des fils distincts et ne s'appellent jamais mutuellement.
+  const horde='https://oai.aihorde.net/v1/';
+  const ovh='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+  const models={
+    yuna:'Mistral-Small-3.2-24B-Instruct-2506',
+    kael:'qwen3-vl-30b-a3b',
+    nyx:'gemma-4-26b-a4b'
+  };
+  const deadlines=new Map();
+  const limitKey=(id,mode)=>mode==='horde'?'horde':models[id];
+  function waitTime(id,mode='direct'){
+    const until=deadlines.get(limitKey(id,mode))||0;
+    return Math.max(0,Math.ceil((until-Date.now())/1000));
+  }
+  function retryAt(header){
+    const value=header?.trim();
+    if(value&&/^\d+$/.test(value)){
+      const seconds=Number(value);
+      if(Number.isSafeInteger(seconds)&&seconds<86400*365)return Date.now()+1000*Math.max(1,seconds);
+    }
+    const at=Date.parse(value||'');
+    return at>Date.now()?at:Date.now()+60000;
+  }
+  // Limiter la sélection à des modèles de dialogue connus. Leur disponibilité varie au fil de la journée.
+  const chatModel=/^(?:koboldcpp|Qwen|google|meta-llama|mistralai)\/(?:gemma-4-(?:12B|E[24]B|26B-A4B|31B)-it|gemma-3-(?:4|12|27)b-it|Qwen3\.8-Flash-Next|Qwen4-35B-A3B|Qwen[ -]?3\.5[- ](?:4|9|27)B|Qwen2\.5-(?:7|14|32|72)B-Instruct|Llama-3\.[123]-(?:3|8|70)B-Instruct|Mistral-Nemo-Instruct-2407|Mistral-Small-3\.2-24B-Instruct-2506)$/i;
+  function shortlist(catalog){
+    const cards=Array.isArray(catalog?.data)?catalog.data:[];
+    const valid=cards.filter(card=>{
+      const limits=card?.top_provider;
+      return typeof card?.id==='string'&&chatModel.test(card.id)&&
+        (limits?.context_length??card.context_length??4096)>=4096&&
+        (limits?.max_completion_tokens??192)>=192;
+    }).sort((a,b)=>(b.x_horde?.workers||0)-(a.x_horde?.workers||0));
+    return [...new Set(valid.map(card=>card.id))].slice(0,5);
+  }
+  async function anonymous(mode,id,ctx,lines,text,notify){
+    if(task)throw Error('Une réponse est déjà en cours.');
+    if(!Object.hasOwn(models,id))throw Error('Personnage inconnu.');
+    if(waitTime(id,mode))throw Error('Limite de messages atteinte.');
+    const community=mode==='horde';
+    // Aucun pseudo de profil, message local, ancien chat OpenRouter ou fil d'un autre service.
+    const prior=lines.filter(m=>m.via===mode);
+    if(lines.at(-1)?.via==='greeting'){
+      prior.push({mine:false,via:'greeting',text:Topics.greeting(id,{},dayKey())});
+    }
+    const messages=Personas.messages(id,{...ctx,name:''},prior,text);
+    const remote=new AbortController();
+    const request=task={remote,reject:()=>{}};
+    request.timer=setTimeout(()=>remote.abort(),community?110000:60000);
+    const slow=setTimeout(()=>{
+      if(task===request)notify?.({type:'waiting'});
+    },9000);
+    async function read(url,init={}){
+      const response=await fetch(url,{
+        signal:remote.signal,credentials:'omit',cache:'no-store',
+        redirect:'error',referrerPolicy:'no-referrer',...init
+      });
+      if(remote.signal.aborted)throw Error('Interrompu.');
+      if(response.status===429){
+        deadlines.set(limitKey(id,mode),retryAt(response.headers?.get?.('Retry-After')));
+        throw Error('Limite de messages atteinte.');
+      }
+      if(!response.ok)throw Error('Le service est occupé. Réessaie bientôt ou change de mode.');
+      return response.json();
+    }
+    try{
+      const payload={messages,max_tokens:192,temperature:0.6,stream:false};
+      const headers={'Content-Type':'application/json'};
+      if(community){
+        const catalog=await read(horde+'models');
+        if(remote.signal.aborted||request!==task)throw Error('Interrompu.');
+        payload.models=shortlist(catalog);
+        if(!payload.models.length)throw Error('Aucun modèle disponible sur AI Horde. Essaie OVHcloud.');
+        payload.horde={include_reasoning:false,trusted_workers:true,availability_mode:'fail_fast'};
+        headers['X-Title']='ARISE';
+      }else{
+        payload.model=models[id];
+        if(id==='nyx'){
+          payload.chat_template_kwargs={enable_thinking:false};
+          payload.max_tokens=640;
+        }
+      }
+      const json=await read(community?horde+'chat/completions':ovh,{
+        method:'POST',headers,body:JSON.stringify(payload)
+      });
+      const answer=json.choices?.[0]?.message?.content;
+      // Refuser une réplique manifestement hostile ou publicitaire avant de l'afficher et de la mémoriser.
+      if(typeof answer==='string'&&/(?:\b(?:putain|connard(?:e|s)?|connasse|ta gueule|encul[eé]s?|salope|abruti[e]?|imb[eé]cile|ferme[- ]la|fuck(?:ing)?|bitch|asshole)\b|https?:\/\/|discord\.gg\/)/i.test(answer))
+        throw Error('Réponse écartée. Ton message est prêt à être renvoyé.');
+      return answer;
+    }catch(error){
+      if(remote.signal.aborted)throw Error('Délai dépassé. Tu peux renvoyer ton message ou changer de mode.');
+      if(error instanceof TypeError||error instanceof SyntaxError)
+        throw Error('Réponse inaccessible. Vérifie ta connexion et réessaie.');
+      throw error;
+    }finally{
+      clearTimeout(slow);
+      clearTimeout(request.timer);
+      if(task===request)task=null;
+    }
+  }
+
   async function cloud(messages){
     if(task||!token)throw Error('Reconnecte-toi à OpenRouter pour discuter en ligne.');
     const remote=new AbortController();
@@ -108,7 +210,9 @@ const Voices=(()=>{
   }
   async function ask(mode,id,ctx,lines,text,notify){
     let raw;
-    if(mode==='online'){
+    if(mode==='direct'||mode==='horde'){
+      raw=await anonymous(mode,id,ctx,lines,text,notify);
+    }else if(mode==='online'){
       // Ne jamais inclure les messages d’une conversation locale ou d’une aventure dans une requête distante.
       const prior=lines.filter(m=>m.via==='online');
       raw=await cloud(Personas.messages(id,ctx,prior,text));
@@ -122,5 +226,5 @@ const Voices=(()=>{
     return reply;
   }
   function disconnect(){token=''}
-  return {ask,load,stop,connect,resume,disconnect,dispose,get ready(){return ready},get online(){return !!token}};
+  return {ask,load,stop,waitTime,connect,resume,disconnect,dispose,get ready(){return ready},get online(){return !!token}};
 })();

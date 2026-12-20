@@ -91,3 +91,19 @@ body:not(.playing) #top{mix-blend-mode:screen}
  .chat-window{height:max(328px,100dvh - 64px)}
  .playing .crest{width:36px}
 }
+#chat-policy{margin:0 0 11px;color:#aabed2;font-size:.875rem;line-height:1.35;text-wrap:pretty}
+.ai-notice{margin:0 0 10px}
+.modes #horde{border-color:#59839c;background:#0b2031}
+.modes #horde:hover{border-color:var(--cyan)}
+@media(max-width:670px){
+  #chat-policy{font-size:.8rem;margin-bottom:8px;line-height:1.32}
+  .chat-window{min-height:450px}
+  .suggestions{margin-bottom:7px}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .chat-window{min-height:390px}
+ .composer{padding-block:8px}
+}
+#other-mode{color:#cef1ff;font-weight:700;flex-shrink:0;text-decoration:underline;text-underline-offset:3px}
+#chat-policy{line-height:1.32}
+@media(max-width:670px){.ai-notice{font-size:.83rem}#other-mode{max-width:96px}}

@@ -9,13 +9,23 @@ Une aventure en français inspirée de *Solo Leveling*, avec ses propres personn
 
 ## Dans la guilde
 
-Yuna cache des biscuits dans sa cape. Kaël parie sur à peu près tout. Nyx préfère les trains de nuit. Dans **Discuter**, choisis un personnage, puis **Activer l’IA**. Tu peux aussi écrire directement ton message pour faire apparaître le choix du mode.
+Yuna cache des biscuits dans sa cape. Kaël parie sur à peu près tout. Nyx préfère les trains de nuit. Ouvre **Discuter**, choisis un personnage et écris-lui. Tu peux aussi toucher une suggestion pour l’envoyer. **Autres idées** change les sujets sans rien envoyer.
 
-- **IA locale** fait tourner [LFM2.5 1.2B](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF) sur ton appareil avec [wllama](https://github.com/ngxson/wllama). Le navigateur télécharge le moteur depuis jsDelivr et les poids depuis Hugging Face, environ 750 Mo au total. Il tente de conserver le modèle si le stockage le permet. Sur processeur, la première réponse peut prendre plusieurs minutes. Les messages restent sur ton appareil.
-- **IA en ligne** demande de connecter ton compte OpenRouter. Après la connexion, tu choisis quoi envoyer. Un clic sur une suggestion l’envoie. OpenRouter et le fournisseur du modèle reçoivent le pseudo, le message, les échanges récents en ligne avec ce personnage et, si nécessaire, les infos de jeu. Le jeu utilise [openrouter/free](https://openrouter.ai/openrouter/free), selon les quotas et la disponibilité. Il demande une clé temporaire, la garde en mémoire et l’oublie quand tu te déconnectes ou recharges la page. Tu peux la [révoquer dans OpenRouter](https://openrouter.ai/settings/keys).
-- **Aventure** ouvre des histoires à choix et des énigmes, sans compte ni modèle à télécharger. Ces répliques sont écrites à l’avance.
+Au premier lancement, **IA directe** est prête sans inscription ni modèle à télécharger. Elle passe par [AI Horde](https://aihorde.net/), un réseau de machines bénévoles. Les personnes qui hébergent ces machines peuvent lire les messages qu’elles traitent. Évite les infos privées.
 
-Les personnages ont chacun leur fil et leurs propres suggestions. **Autres idées** change les sujets proposés. L’IA s’appuie sur les derniers échanges et peut se tromper. Évite de partager des informations privées.
+- Le jeu contacte AI Horde uniquement quand tu envoies un message. Il demande la liste des modèles disponibles et en propose jusqu’à cinq au réseau pour obtenir une réponse.
+- Le service reçoit ton message et jusqu’à cinq échanges récents de ce mode avec le même personnage. Si tu parles du jeu, il peut aussi recevoir ta progression. Ton pseudo de profil et tes anciennes conversations locales restent sur ton appareil.
+- Les réponses peuvent prendre plus d’une minute. Tu peux arrêter la demande. Ton texte reste dans le champ et le jeu ne le renvoie pas automatiquement.
+- La qualité dépend du modèle disponible. Les personnages sont fictifs et l’IA peut se tromper.
+
+### Changer de mode
+
+Le bouton près du nom du personnage permet de choisir une autre façon de discuter. Chaque service a sa propre mémoire. En cas d’erreur, le jeu conserve ton brouillon et attend ton choix avant de le renvoyer.
+
+- **OVHcloud** offre un deuxième accès anonyme sans téléchargement, avec des [limites de fréquence](https://docs.ovhcloud.com/fr/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities). Seuls le message, les échanges récents de ce mode pour ce personnage et, si nécessaire, la progression sont envoyés. Un délai imposé par le service s’affiche avant de pouvoir réessayer.
+- **Aventure** propose des histoires à choix et des énigmes écrites à l’avance, hors ligne.
+- **IA locale** utilise [LFM2.5 1.2B](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF) sur ton appareil avec [wllama](https://github.com/ngxson/wllama). C’est le seul mode qui télécharge un modèle, environ 750 Mo depuis jsDelivr et Hugging Face. Le navigateur essaie de le conserver. Les messages restent sur ton appareil.
+- **OpenRouter** reste disponible si tu veux connecter ton compte. Ce service et son fournisseur de modèle reçoivent le pseudo, le message, les échanges récents de ce mode et, si nécessaire, la progression. Le jeu utilise [openrouter/free](https://openrouter.ai/openrouter/free) selon la disponibilité. La clé temporaire reste en mémoire jusqu’au rechargement. Tu peux la [révoquer dans OpenRouter](https://openrouter.ai/settings/keys).
 
 ## Le jeu
 

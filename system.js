@@ -68,7 +68,7 @@ function restore(s) {
     typeof m.feeling==='string'&&typeof m.topic==='string'&&JSON.stringify(m).length<4096;
   const safeChat=c=>record(c)&&safeMemo(c.memo)&&(c.round===undefined||num(c.round))&&(c.day===undefined||str(c.day,20))&&
     Array.isArray(c.choices)&&c.choices.length<=5&&c.choices.every(t=>str(t,120))&&
-    Array.isArray(c.lines)&&c.lines.length<=31&&c.lines.every(m=>m&&typeof m.mine==='boolean'&&str(m.text,m.mine?600:900)&&(!m.via||['local','online','story','greeting'].includes(m.via)));
+    Array.isArray(c.lines)&&c.lines.length<=31&&c.lines.every(m=>m&&typeof m.mine==='boolean'&&str(m.text,m.mine?600:900)&&(!m.via||['local','online','story','greeting','direct','horde'].includes(m.via)));
   // Les anciennes sauvegardes gardent leurs quatre quêtes jusqu’au prochain minuit.
   if(s.route===undefined)s.route=[0,1,2,3];
   if(s.floor===undefined)s.floor=1;
