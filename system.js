@@ -2,6 +2,9 @@
 // Fichiers classiques pour rendre l’application utilisable aussi depuis un dossier local.
 const $ = s => document.querySelector(s);
 const paths = {
+  games:'M7 6h10c2 0 3 2 3.5 4l1.5 7a2.3 2.3 0 0 1-4 2l-3-3H9l-3 3a2.3 2.3 0 0 1-4-2l1.5-7Q4 6 7 6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2',
+  chat:'M4 3h16q1 0 1 1v12q0 1-1 1h-9l-6 4v-4H4q-1 0-1-1V4q0-1 1-1ZM7 8h10M7 12h6',
+  send:'M3 3l18 9-18 9 2-9ZM5 12h16',
   sound: 'M11 4 5 9H2v6h3l6 5Zm4 5a4.5 4.5 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
   mute: 'M11 4 5 9H2v6h3l6 5Zm5 5 6 6m0-6-6 6',
   expand:'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
@@ -34,27 +37,55 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const play = key => window.Sonorite?.play(key);
 const dayKey = (d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
 const key = 'arise.player.v1';
+const dailyGoals=[1,1,3,1];
+const freshQuests=()=>dailyGoals.map(goal=>({goal,done:0,claimed:false}));
+const visible=s=>typeof s==='string'&&/[^\s\p{C}\p{M}\u2800\u3164\uffa0]/u.test(s);
 const defaults = () => ({
-  version:1,name:'Lima',entered:false,sound:false,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  version:2,name:'',entered:false,sound:false,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,
   xp:0, stats:[0,0,0,0,0], shards:0,wins:[0,0,0],army:[0,0,0],
-  day:dayKey(),chest:false,
-  quests:[['Pompes',10,'rép.'],['Abdos',10,'rép.'],['Squats',10,'rép.'],['Course',1,'km']].map(([name,goal,unit])=>({name,goal,unit,done:0,claimed:false}))
+  day:dayKey(),chest:false,quests:freshQuests(),
+  played:[0,0],won:[0,0],chats:{},rewarded:[]
 });
-function valid(s) {
-  const num = n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9;
+function restore(s) {
+  const num=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9;
   const list=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(num);
-  const str=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n;
-  return !!s&&s.version===1&&str(s.name,20)&&str(s.day,20)&&[s.sound,s.reduce,s.entered,s.chest].every(b=>typeof b==='boolean')&&
-    num(s.xp)&&num(s.shards)&&list(s.stats,5)&&s.stats.reduce((a,b)=>a+b,0)<=3*(1+Math.floor(s.xp/100))&&
-    list(s.wins,3)&&list(s.army,3)&&s.army.every((v,i)=>v<=10&&(!v||s.wins[i]))&&
-    Array.isArray(s.quests)&&s.quests.length===4&&s.quests.every(q=>q&&str(q.name,28)&&str(q.unit,8)&&num(q.goal)&&q.goal>=1&&q.goal<=9999&&
-    num(q.done)&&q.done<=q.goal&&typeof q.claimed==='boolean'&&(!q.claimed||q.done===q.goal))&&(!s.chest||s.quests.every(q=>q.claimed));
+  const str=(v,n)=>typeof v==='string'&&v.length<=n&&visible(v);
+  if(!s||![1,2].includes(s.version)||!str(s.day,20)||
+      !(str(s.name,20)||(!s.entered&&s.name===''))||
+      ![s.sound,s.reduce,s.entered,s.chest].every(b=>typeof b==='boolean')||
+      !num(s.xp)||!num(s.shards)||!list(s.stats,5)||s.stats.reduce((a,b)=>a+b,0)>3*(1+Math.floor(s.xp/100))||
+      !list(s.wins,3)||!list(s.army,3)||!s.army.every((v,i)=>v<=10&&(!v||s.wins[i]))||
+      !Array.isArray(s.quests)||s.quests.length!==4||
+      !s.quests.every(q=>q&&num(q.goal)&&q.goal>0&&num(q.done)&&q.done<=q.goal&&typeof q.claimed==='boolean'&&(!q.claimed||q.done===q.goal))||
+      (s.chest&&!s.quests.every(q=>q.claimed)))return null;
+  if(s.version===1){
+    // L’ancien pseudo était automatique. Seuls les pseudos personnalisés sont confirmés.
+    const entered=s.entered&&s.name.trim()!=='Lima';
+    const next=defaults();
+    for(const k of ['sound','reduce','xp','stats','shards','wins','army','day','chest'])next[k]=s[k];
+    if(entered){next.entered=true;next.name=s.name.trim()}
+    if(s.chest)next.quests.forEach(q=>{q.done=q.goal;q.claimed=true});
+    return next;
+  }
+  const record=obj=>obj&&typeof obj==='object'&&!Array.isArray(obj);
+  const safeMemo=m=>record(m)&&!m.memo&&[m.turns,m.hellos,m.lost,m.scene,m.path,m.end,m.riddle,m.misses,m.solved].every(num)&&
+    m.scene<=4&&m.path<=3&&m.end<=1&&m.riddle<=8&&typeof m.solving==='boolean'&&
+    typeof m.feeling==='string'&&typeof m.topic==='string'&&JSON.stringify(m).length<4096;
+  const safeChat=c=>record(c)&&safeMemo(c.memo)&&
+    Array.isArray(c.choices)&&c.choices.length<=5&&c.choices.every(t=>str(t,120))&&
+    Array.isArray(c.lines)&&c.lines.length<=31&&c.lines.every(m=>m&&typeof m.mine==='boolean'&&str(m.text,m.mine?180:900));
+  if(!list(s.played,2)||!list(s.won,2)||s.won.some((v,i)=>v>s.played[i])||
+      !s.quests.every((q,i)=>q.goal===dailyGoals[i])||
+      !Array.isArray(s.rewarded)||s.rewarded.length>20||!s.rewarded.every(t=>str(t,600))||
+      !record(s.chats)||!Object.entries(s.chats).every(([id,c])=>['yuna','kael','nyx'].includes(id)&&safeChat(c)))return null;
+  if(!s.entered)s.name='';
+  return s;
 }
 let state=defaults(),storageOK=true;
 try{
-  const prev = JSON.parse(localStorage.getItem(key));
-  if(valid(prev)) state=prev;
+  state=restore(JSON.parse(localStorage.getItem(key)))||state;
 }catch{storageOK=false}
+
 let toastId;
 function toast(message){
   const t=$('#toast');
@@ -70,7 +101,7 @@ function save(){
 function newDay(){
   if(state.day===dayKey())return false;
   state.day=dayKey();state.chest=false;
-  state.quests.forEach(q=>{q.done=0;q.claimed=false});
+  state.quests=freshQuests();state.rewarded=[];
   save();return true;
 }
 newDay();
@@ -184,13 +215,13 @@ modal.addEventListener('click',e=>{
 });
 function settings(focusName){
   popup('Paramètres',`<form id="options">
-    <label class="field">Pseudo du chasseur<input name="name" value="${esc(state.name)}" maxlength="20" required autocomplete="off"></label>
+    <label class="field" ${state.entered?'':'hidden'}>Pseudo du chasseur<input name="name" value="${esc(state.name)}" maxlength="20" ${state.entered?'required':'disabled'} autocomplete="off"></label>
     <label class="toggle">Ambiance et effets sonores<input type="checkbox" name="sound" ${state.sound?'checked':''}></label>
     <label class="toggle">Animations réduites<input type="checkbox" name="reduce" ${state.reduce?'checked':''}></label>
     <button class="choice primary wide" type="submit">Enregistrer</button>
     </form>
     <div class="data-section"><h3>Progression</h3>
-      <p class="muted">${storageOK?'Ta partie est enregistrée dans ce navigateur.':'Stockage bloqué. Exporte ta partie avant de fermer.'}</p>
+      <p class="muted">${storageOK?'Ta partie et tes conversations sont enregistrées dans ce navigateur. L’export inclut tes messages.':'Stockage bloqué. Exporte ta partie avant de fermer.'}</p>
       <div class="data-row"><button data-act="export">Exporter</button><button data-act="import">Importer</button></div>
       <input type="file" id="file" accept=".json,application/json" hidden>
       <p id="file-note" role="status"></p>
@@ -202,8 +233,8 @@ function settings(focusName){
   form.onsubmit=e=>{
     e.preventDefault();
     const f=form.elements;
-    if(!f.name.value.trim()){f.name.setCustomValidity('Choisis un pseudo.');f.name.reportValidity();return}
-    state.name=f.name.value.trim();
+    if(state.entered&&!visible(f.name.value)){f.name.setCustomValidity('Choisis un pseudo.');f.name.reportValidity();return}
+    if(state.entered)state.name=f.name.value.trim();
     if(f.sound.checked!==state.sound)soundToggle();
     state.reduce=f.reduce.checked;motion();save();modal.close();
     if(inGame)Player.render();else greeting();
@@ -212,11 +243,11 @@ function settings(focusName){
   $('#file').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
     try{
-      if(f.size>100000)throw Error();
-      const raw=JSON.parse(await f.text());
-      if(!valid(raw))throw Error();
+      if(f.size>400000)throw Error();
+      const raw=restore(JSON.parse(await f.text()));
+      if(!raw)throw Error();
       if(!modal.open||!form.isConnected)return;
-      popup('Importer la partie',`<p>La progression de <b>${esc(raw.name)}</b> (niveau ${1+Math.floor(raw.xp/100)}) remplacera ta progression actuelle dans ce navigateur.</p>
+      popup('Importer la partie',`<p>La progression de <b>${esc(raw.name||'ce joueur')}</b> (niveau ${1+Math.floor(raw.xp/100)}) remplacera ta progression actuelle dans ce navigateur.</p>
         <div class="pair"><button data-act="settings" class="choice">Annuler</button><button id="confirm-load" class="choice primary">Importer</button></div>`);
       $('#confirm-load').onclick=()=>{
         state=raw;newDay();save();location.reload();
@@ -246,7 +277,31 @@ function greeting(){
 
 }
 greeting();
+const identity=$('#identity'),pseudo=$('#pseudo');
+function identify(show){
+  identity.hidden=!show;
+  message.hidden=$('#invitation-actions').hidden=show;
+  $('#headline span').textContent=show?'Identification':'Notification';
+  invitation.setAttribute('aria-describedby',show?'call-name':'message');
+  if(show){
+    play('open');pseudo.focus();
+  }else{
+    pseudo.value='';pseudo.setCustomValidity('');
+  }
+}
+pseudo.oninput=()=>pseudo.setCustomValidity('');
+identity.onsubmit=e=>{
+  e.preventDefault();
+  if(transitioning||identity.hidden||inGame)return;
+  if(!visible(pseudo.value)){
+    pseudo.setCustomValidity('Choisis un pseudo.');pseudo.reportValidity();return;
+  }
+  state.name=pseudo.value.trim();
+  pseudo.blur();
+  answer(true);
+};
 function home(){
+  identify(false);
   modal.close();inGame=false;
   tabs.hidden=game.hidden=true;entry.hidden=false;$('#wake').hidden=true;
   document.body.classList.remove('playing','entering');
@@ -258,6 +313,8 @@ function home(){
 }
 function answer(yes){
   if(transitioning||inGame||invitation.hidden)return;
+  if(!identity.hidden&&!yes){identify(false);$('[data-act="accept"]').focus();return}
+  if(yes&&!state.entered&&!state.name){identify(true);return}
   transitioning=true;invitation.classList.add('leave');play(yes?'accept':'decline');
   if(yes)document.body.classList.add('entering');
   setTimeout(()=>{
@@ -292,7 +349,7 @@ document.addEventListener('click',e=>{
     case 'rename':settings(true);break;
     case 'home':home();break;
     case 'accept':answer(true);break;
-    case 'decline':answer(false);break;
+    case 'back':case 'decline':answer(false);break;
     case 'close':modal.close();break;
     case 'export':download();break;
     case 'import':$('#file')?.click();break;
@@ -304,6 +361,6 @@ document.addEventListener('keydown',e=>{
   if(modal.open){if(inGame)Player.key(e.key);return}
   if(!inGame){
     if(e.key==='Escape')answer(false);
-    if(e.key==='Enter'&&document.activeElement===document.body)invitation.hidden?home():answer(true);
+    if(e.key==='Enter'&&identity.hidden&&document.activeElement===document.body)invitation.hidden?home():answer(true);
   }
 });

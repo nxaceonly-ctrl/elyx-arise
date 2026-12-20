@@ -11,11 +11,15 @@
   <link rel="manifest" href="./app.webmanifest">
   <link rel="preload" href="./assets/space-grotesk-700.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="./assets/dm-sans-400.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./player.css">
+  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./player.css?v=2">
+  <link rel="stylesheet" href="./arcade.css?v=2">
   <script defer src="./audio.js"></script>
-  <script defer src="./system.js"></script>
-  <script defer src="./player.js"></script>
+  <script defer src="./system.js?v=2"></script>
+  <script defer src="./arcade.js?v=2"></script>
+  <script defer src="./dialogues.js?v=2"></script>
+  <script defer src="./guild.js?v=2"></script>
+  <script defer src="./player.js?v=2"></script>
 </head>
 <body>
   <div class="scene" aria-hidden="true">
@@ -72,12 +76,20 @@
           <path d="m26 15 13-13 13 13M26 63l13 13 13-13" stroke="#faffff" stroke-width="2" fill="none"/>
         </svg>
         <div class="invite-text">
-          <h1 id="headline"><i></i>Notification<i></i></h1>
+          <h1 id="headline"><i></i><span>Notification</span><i></i></h1>
           <p id="message">Tu es le seul à voir cette fenêtre.<br>Tu acceptes de devenir un <strong>[Joueur]</strong>&nbsp;?</p>
-          <div class="answers">
+          <div class="answers" id="invitation-actions">
             <button type="button" class="choice primary" data-act="accept">Oui</button>
             <button type="button" class="choice" data-act="decline">Non</button>
           </div>
+          <form id="identity" hidden>
+            <label id="call-name" for="pseudo">Comment on t’appelle ?</label>
+            <input id="pseudo" name="pseudo" type="text" placeholder="Ton pseudo" maxlength="20" required autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+            <div class="answers">
+              <button type="button" class="choice" data-act="back">Retour</button>
+              <button type="submit" class="choice primary">Valider</button>
+            </div>
+          </form>
         </div>
         <span class="notch" aria-hidden="true"><i></i><i></i><i></i></span>
       </section>

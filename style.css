@@ -125,3 +125,26 @@ body.entering:after{content:"";pointer-events:none;position:fixed;inset:0;z-inde
 @media(max-height:380px) and (orientation:landscape){#headline{font-size:1.04rem}#message{font-size:.91rem;line-height:1.33}.answers .choice{min-height:36px;font-size:.9rem}}
 @media(min-height:511px) and (max-height:610px) and (orientation:landscape){#invitation,#wake{top:42%}#invitation{height:222px}}
 @media(min-aspect-ratio:21/10) and (max-height:510px){.scene img{object-fit:fill}}
+
+/* La deuxième question reste dans la même fenêtre. */
+#identity{animation:unveil .27s both}
+#call-name{display:block;color:#dbf5ff;font-size:1.04rem;margin:14px auto 9px}
+#pseudo{display:block;width:min(78%,298px);margin:0 auto 22px;background:#01122cce;border:1px solid #2f8fc2;text-align:center;padding:9px 10px;color:#edffff;font:700 1.1rem var(--title);caret-color:var(--cyan)}
+#pseudo:focus{outline:none;border-color:#76efff;box-shadow:0 0 12px #00cfff38,inset 0 0 16px #0278bd42}
+#pseudo::placeholder{color:#8babcb;font:400 1rem DM}
+#identity .choice{padding:0 8px;letter-spacing:.08em}
+#invitation:has(#identity:not([hidden])) .invite-text{animation:none}
+#invitation:has(#identity:not([hidden])) #headline{font-size:clamp(1.05rem,4.6vw,1.56rem)}
+@media(max-height:610px) and (orientation:landscape){
+  #invitation:has(#identity:not([hidden])) #headline{font-size:1.17rem}
+  #call-name{margin:8px auto 6px;font-size:.95rem}
+  #pseudo{margin-bottom:13px;padding:6px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #call-name{position:absolute;clip-path:inset(100%)}
+  #pseudo{margin:11px auto}
+}
+@media(max-width:415px){
+  #message:has(strong:first-of-type){overflow-wrap:anywhere}
+  #identity .choice{width:43%}
+}

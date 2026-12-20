@@ -248,3 +248,135 @@
 .trial .enemy{margin-bottom:13px}
 .reveal .new-level{color:var(--cyan)}
 @media(max-height:550px) and (orientation:landscape){.trial .enemy{display:none}.trial .instruction{margin-top:5px}}
+
+/* Salle de jeu */
+#tabs button{padding-inline:clamp(10px,1.52vw,28px)}
+.face{display:block;flex-shrink:0;aspect-ratio:1;background:url(guild.webp) no-repeat var(--position) 42% / 300% auto}
+.yuna{--position:0%;--ink:#6fe6ff}
+.kael{--position:50%;--ink:#ffb975}
+.nyx{--position:100%;--ink:#d7adff}
+.gate-short .face{position:absolute;z-index:-1;right:0;width:44%;top:44%;transform:translateY(-42%);mask-image:linear-gradient(90deg,transparent 3%,#000 70%)}
+.game-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.quick-game{isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;padding:clamp(20px,2.1vw,30px);--ink:#baaaff;background:#03122b}
+.quick-game .portrait,.quick-game .face{position:absolute;width:60%;right:-6%;top:40%;left:auto;transform:translateY(-40%);z-index:-2;mask-image:linear-gradient(90deg,transparent,#000 58%)}
+.quick-game .face{right:-2%;width:55%;top:39%}
+.quick-game:before{inset:0;border:0;width:auto;height:auto;opacity:1;z-index:-1;background:linear-gradient(90deg,#06162f 13%,#051530aa 50%,transparent 84%),linear-gradient(0deg,#020b1eef,transparent 65%)}
+.quick-game:after{border-color:var(--ink)}
+.quick-game .eyebrow{font-size:.77rem;letter-spacing:.1em;color:var(--ink)}
+.quick-game h2{margin:12px 0 7px;font-size:clamp(1.45rem,2.12vw,1.9rem)}
+.quick-game p{color:#d0def0;line-height:1.55;max-width:64%;text-shadow:0 1px 5px #010817}
+.game-action{display:flex;align-items:center;margin-top:auto;padding-top:24px;gap:14px;color:#c2d6ee;font-size:.88rem;text-shadow:0 1px 6px #000}
+.game-action .choice{font-size:.87rem;min-height:42px}
+#portals{display:flex;align-items:center;gap:10px;font-size:1.6rem;letter-spacing:-.03em;margin:36px 0 8px;scroll-margin:20px}
+#portals svg{color:var(--cyan)}
+
+/* Personnages et conversations */
+.guild{display:grid;grid-template-columns:clamp(230px,28%,310px) minmax(0,1fr);gap:20px}
+.contacts{display:flex;flex-direction:column;gap:12px}
+.contact{min-height:108px;flex:1;max-height:166px;display:flex;align-items:center;text-align:left;background:#05152c;isolation:isolate}
+.contact .face{position:absolute;z-index:-1;width:70%;right:0;top:42%;transform:translateY(-42%);mask-image:linear-gradient(90deg,transparent,#000 60%);opacity:.73;transition:opacity .25s}
+.contact>span+span{display:flex;flex-direction:column;gap:4px;padding-left:9%;text-shadow:0 2px 6px #000}
+.contact b{font:700 clamp(1.3rem,1.6vw,1.7rem) var(--title)}
+.contact span span{color:#c6d9ee;font-size:.94rem}
+.contact:before,.contact:after{border-color:var(--ink)}
+.contact:hover,.contact[aria-pressed=true]{border-color:var(--ink)}
+.contact[aria-pressed=true]{color:var(--ink);box-shadow:inset 4px 0 var(--ink)}
+.contact:hover .face,.contact[aria-pressed=true] .face{opacity:1}
+.chat-window{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:clamp(490px,calc(100dvh - 268px),720px);background:radial-gradient(ellipse at 90% 30%,#10305944,transparent 65%),#020e22ed}
+.conversation-head{display:flex;align-items:center;gap:13px;border-bottom:1px solid #284766;padding:16px 24px;background:#102d4c50}
+.conversation-head .face{width:52px;clip-path:var(--cut)}
+.conversation-head h2{color:var(--ink);font-size:1.35rem}
+.conversation-head h2 span{margin-left:7px;color:var(--muted);font:400 .9rem DM;letter-spacing:0}
+.clear-chat{margin-left:auto;color:var(--muted);font-size:.85rem;padding:9px 0 9px 8px}
+.clear-chat:hover{color:white}
+#thread{padding:22px 24px;overflow:auto;scrollbar-color:#255783 #071226;scrollbar-width:thin;overscroll-behavior:contain}
+.line{display:flex;align-items:flex-start;gap:11px}
+.line+.line{margin-top:16px}
+.line:last-child{animation:unveil .27s both}
+.line .face{width:35px;border-radius:50%}
+.line p{max-width:min(79%,490px);background:#102844;border:1px solid #25496a;padding:12px 16px;line-height:1.48;border-radius:2px 15px 15px;color:#eff8ff;overflow-wrap:anywhere;white-space:pre-wrap}
+.line.mine{justify-content:flex-end}
+.line.mine p{border-radius:15px 2px 15px 15px;background:#07436b;border-color:#207fac}
+.composer{padding:14px 24px 16px;border-top:1px solid #204264;background:#05152be6}
+.suggestions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.suggestions button{font-size:.895rem;padding:8px 13px;border:1px solid #345f82;background:#09233c;color:#ceefff;text-align:left}
+.suggestions button:hover{border-color:var(--ink);color:var(--ink)}
+#say,.chat-info{display:flex;align-items:center;gap:10px}
+#chat-input{flex:1;height:46px;background:#020d20;border:1px solid #356082;outline-offset:0;padding:0 14px;font-size:1rem}
+#chat-input:focus{outline:1px solid var(--ink)}
+#chat-input::placeholder{color:#99b2ce}
+#say .choice{padding:0;width:52px;flex-shrink:0}
+.chat-info{justify-content:space-between;font-size:.83rem;color:#b1c9df;margin-top:10px}
+#chat-score{font:700 .88rem var(--title);color:var(--cyan);white-space:nowrap}
+
+@media(max-width:1050px){
+  #tabs button{padding-inline:10px}
+  .guild,.game-list{gap:14px}
+  .quick-game p{font-size:.94rem;max-width:75%}
+}
+@media(max-width:850px){
+  #tabs button{width:20%;padding:0 2px}
+  .guild{grid-template-columns:1fr}
+  .contacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .contact{min-height:86px}
+  .contact span span{font-size:.85rem}
+  .chat-window{height:clamp(395px,calc(100dvh - 347px - env(safe-area-inset-bottom)),710px)}
+  .game-action{font-size:.81rem;gap:10px}
+  .game-action .choice{padding-inline:17px}
+}
+@media(max-width:670px){
+  .status-grid{grid-template-columns:1fr 1fr;gap:12px}
+  .stats,.profile{grid-column:span 2}
+  .stats{order:1}
+  .shortcut{padding:16px 12px;min-height:102px;justify-content:flex-end}
+  .shortcut .eyebrow{gap:5px;font-size:.75rem;letter-spacing:.06em}
+  .shortcut .eyebrow svg{width:16px}
+  .shortcut .sub-title{font-size:1.02rem;line-height:1.15;margin:6px 0 0}
+  .gate-short .portrait,.gate-short .face{width:69%;opacity:.73}
+  .gate-short .face{top:43%}
+  .gate-short>span:not(.portrait,.face){text-shadow:0 1px 4px #010516,0 1px 4px #010516}
+  .game-list{grid-template-columns:1fr}
+  .quick-game .face{width:61%;right:-6%}
+  .quick-game h2{margin:8px 0}
+  .quick-game p{max-width:71%}
+  .game-action{padding-top:18px}
+  #game:has(.guild){padding-top:15px}
+  #game:has(.guild) .page-title{margin-bottom:13px}
+  .guild{gap:12px}
+  .contacts{gap:7px}
+  .contact{min-height:78px;align-items:flex-end;justify-content:center}
+  .contact .face{width:100%;height:100%;background-size:300% auto;mask-image:linear-gradient(#000 40%,#0004)}
+  .contact>span+span{padding:0 0 6px;text-shadow:0 1px 3px #000,0 1px 4px #000}
+  .contact b{font-size:1.02rem}
+  .contact span span,.conversation-head .face{display:none}
+  .contact[aria-pressed=true]{box-shadow:inset 0 -2px var(--ink)}
+  .conversation-head{padding:5px 13px}
+  .conversation-head h2{font-size:1.12rem}
+  .conversation-head h2 span{font-size:.84rem;margin-left:4px}
+  .chat-window{height:clamp(368px,calc(100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),650px)}
+  #thread,.composer{padding:12px}
+  .line{gap:7px}
+  .line+.line{margin-top:10px}
+  .line .face{width:27px}
+  .line p{font-size:.94rem;max-width:86%;padding:9px 12px}
+  .suggestions{gap:6px;margin-bottom:10px}
+  .suggestions button{font-size:.82rem;padding:7px 9px}
+  .chat-info{font-size:.74rem;gap:4px}
+  #chat-score{font-size:.8rem}
+  #say .choice{width:45px}
+}
+@media(max-width:370px){
+  #tabs button{font-size:.745rem}
+  #thread,.composer{padding:9px}
+  .quick-game{padding:16px}
+  .contact{min-height:66px}
+  .shortcut{padding:12px 8px;min-height:90px}
+  .shortcut .sub-title{font-size:.94rem}
+}
+@media(max-height:560px) and (orientation:landscape) and (max-width:850px){
+  .guild{grid-template-columns:140px minmax(0,1fr)}
+  .contacts{display:flex;flex-direction:column}
+  .chat-window{height:max(328px,100dvh - 64px)}
+  .contact{min-height:80px}
+  #tabs button{gap:4px;font-size:.79rem}
+}

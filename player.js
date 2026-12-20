@@ -1,7 +1,7 @@
 'use strict';
 const Player=(()=>{
-  const pages={status:'Statut',quests:'Quêtes',gates:'Donjons',army:'Ombres'};
-  const titles={status:'Statut du joueur',quests:'Quêtes quotidiennes',gates:'Donjons',army:'Armée des Ombres'};
+  const pages={status:'Statut',games:'Jouer',chat:'Discuter',quests:'Quêtes',army:'Ombres'};
+  const titles={status:'Statut du joueur',games:'Salle de jeu',chat:'La guilde',quests:'Quêtes quotidiennes',army:'Armée des Ombres'};
   const attributes=[
     ['Force','sword','+2 XP par victoire en donjon.'],
     ['Agilité','swift','+1 XP par quête et par victoire.'],
@@ -52,13 +52,13 @@ const Player=(()=>{
     tabs.innerHTML=Object.entries(pages).map(([k,v])=>`<button data-act="page" data-id="${k}" ${page===k?'aria-current="page"':''}>${icon(k)}${v}</button>`).join('');
     game.innerHTML=`<div class="page-title"><h1>${titles[page]}</h1>
       <div class="totals"><span class="badge-level">Niv. ${num(level())}</span><span title="Cristaux de mana">${icon('gem')} ${state.shards}</span></div></div>`+
-      ({status,quests,gates:()=>gallery(false),army:()=>gallery(true)})[page]();
+      ({status,quests,games:lobby,chat:Guild.html,army:()=>gallery(true)})[page]();
+    if(page==='chat')Guild.mount(context,chatReward);
     tick();
   }
   function status(){
     const available=points(),recruits=state.army.filter(Boolean).length;
     const role=['Éveillé','Maître des ombres','Seigneur des ombres','Monarque des ombres'][recruits];
-    const gate=[...beasts].reverse().find(g=>g.level<=level());
     return `<div class="status-grid">
       <section class="pane profile">
         <div class="character" aria-hidden="true"></div>
@@ -78,14 +78,13 @@ const Player=(()=>{
         <p class="points"><b>${available}</b> point${available===1?'':'s'} à répartir</p>
         <div class="stat-list">${attributes.map(([name,ic],i)=>`<div class="stat">${icon(ic,21)}${name}<b>${10+state.stats[i]}</b>${cal('raise','Augmenter '+name,i,'plus',available<1)}</div>`).join('')}</div>
       </section>
-      <button class="pane shortcut quests-short" data-act="page" data-id="quests">
-        <span class="eyebrow">${icon('quests')} Quêtes quotidiennes</span>
-        <span class="sub-title">${state.chest?'Tout est fait pour aujourd’hui':complete()===4?'Ton coffre est prêt':complete()===3?'Encore une quête':complete()+' / 4 terminées'}</span>
-        ${line(complete(),4)}
+      <button class="pane shortcut gate-short" data-act="page" data-id="games">
+        ${portrait(1)}<span class="eyebrow">${icon('games')} Jouer</span>
+        <span class="sub-title">Jeux et donjons</span>
       </button>
-      <button class="pane shortcut gate-short" data-act="page" data-id="gates">
-        ${portrait(beasts.indexOf(gate))}<span class="eyebrow">${icon('gates')} Portail ouvert</span>
-        <span class="sub-title">${gate.gate}</span><span class="muted">+${exp(beasts.indexOf(gate))} XP par victoire</span>
+      <button class="pane shortcut gate-short" data-act="page" data-id="chat">
+        <span class="face yuna" aria-hidden="true"></span><span class="eyebrow">${icon('chat')} Discuter</span>
+        <span class="sub-title">La guilde</span>
       </button>
     </div>`;
   }
@@ -94,27 +93,35 @@ const Player=(()=>{
       <div class="effects">${attributes.map(([name,ic,desc],i)=>`<div>${icon(ic)}<div><b>${name} · +${state.stats[i]}</b><p class="muted">${desc}</p></div></div>`).join('')}</div>
       ${btn('Répartir à nouveau','respec','','wide',!sum(state.stats))}`);
   }
+  const objectives=[
+    ['Termine une partie des 12 pierres','Jouer','arcade','stones'],
+    ['Termine une partie de la Rune intruse','Jouer','arcade','runes'],
+    ['Envoie trois messages à la guilde','Discuter','page','chat'],
+    ['Bats un gardien de donjon','Voir les donjons','portals','']
+  ];
+  // Même récompense que la quête soit terminée en jeu ou en conversation.
+  function advance(i){
+    const q=state.quests[i];
+    if(q.claimed)return 0;
+    q.done++;
+    if(q.done<q.goal)return 0;
+    q.claimed=true;
+    return questGain();
+  }
   function quests(){
     const left=4-complete();
     const tip=state.chest?'Ton prochain coffre sera là à minuit.':
       !left?'C’est bon, tu peux l’ouvrir.':
-      left===1?'Plus qu’une récompense à récupérer.':
-      left===4?'Récupère les quatre récompenses avant minuit pour ouvrir le coffre.':
-      'Il te reste '+left+' récompenses à récupérer.';
+      left===1?'Il te reste une quête.':'Termine les quatre quêtes avant minuit pour ouvrir le coffre.';
     return `<div class="quest-grid"><section class="pane tasks">
-      <div class="spread"><h2>Entraînement</h2><span class="timer">${icon('clock',17)}<span id="clock"></span></span></div>
-      <p class="muted">${complete()===4?'Tu as terminé les quatre quêtes du jour.':'Un objectif à changer ? Clique sur le crayon. Tu as jusqu’à minuit.'}</p>
+      <div class="spread"><h2>Défis du jour</h2><span class="timer">${icon('clock',17)}<span id="clock"></span></span></div>
+      <p class="muted">${!left?'Tu as terminé les quatre quêtes du jour.':'Chaque défi terminé te rapporte automatiquement '+questGain()+' XP de bonus.'}</p>
       ${state.quests.map((q,i)=>{
-        const id=esc(q.name),done=q.done===q.goal;
+        const [title,label,action,id]=objectives[i];
         return `<div class="task">
-          <div class="task-title"><div class="task-name"><b>${id}</b>${q.claimed?'':cal('edit','Modifier '+id,i,'edit')}</div>
-          <span>${q.done} / ${q.goal} ${esc(q.unit)}</span></div>
+          <div class="task-title"><b>${title}</b><span>${q.done} / ${q.goal}</span></div>
           ${line(q.done,q.goal)}
-          <div class="task-actions">${q.claimed?`<span class="claimed">${icon('yes')} Récompense reçue</span>`:`
-            ${cal('minus','Retirer 1 · '+id,i,'minus',!q.done)}
-            ${cal('plus','Ajouter 1 · '+id,i,'plus',done)}
-            ${done?btn('Obtenir +'+questGain()+' XP','claim',i,'primary'):btn('Terminer','finish',i)}
-          `}</div>
+          <div class="task-actions">${q.claimed?`<span class="claimed">${icon('yes')} Récompense reçue</span>`:btn(label,action,id)}</div>
         </div>`;
       }).join('')}
     </section>
@@ -123,59 +130,76 @@ const Player=(()=>{
       <h2>Coffre quotidien</h2><p>${complete()} / 4 quêtes accomplies</p>
       <p class="muted">${tip}</p>
       <b class="loot">${icon('gem')} ${labelGems(dailyGems())} de mana</b>
-      ${btn(state.chest?'Coffre ouvert':complete()<4?'Verrouillé':'Ouvrir le coffre','chest','','wide primary',state.chest||complete()<4)}
+      ${btn(state.chest?'Coffre ouvert':left?'Verrouillé':'Ouvrir le coffre','chest','','wide primary',state.chest||left>0)}
     </aside></div>`;
   }
-  function edit(i){
-    const q=state.quests[i];if(q.claimed)return;
-    popup('Modifier la quête',`<form id="edit-quest">
-      <label class="field">Activité<input name="task" required maxlength="28" value="${esc(q.name)}"></label>
-      <div class="inputs">
-        <label class="field">Objectif<input name="goal" type="number" step="1" min="1" max="9999" required value="${q.goal}"></label>
-        <label class="field">Unité<input name="unit" maxlength="8" required value="${esc(q.unit)}"></label>
-      </div>
-      <label class="field">Progression actuelle<input name="done" type="number" min="0" max="9999" required value="${q.done}"></label>
-      <p class="muted">Demain, tu retrouveras le même objectif. Seul le compteur repartira à zéro.</p>
-      <button class="choice primary wide" type="submit">Enregistrer</button>
-    </form>`);
-    const form=$('#edit-quest');
-    form.onsubmit=e=>{
-      e.preventDefault();
-      if(newDay()){modal.close();render();toast('Nouvelles quêtes disponibles.');return}
-      const f=form.elements;
-      for(const field of [f.task,f.unit]){
-        if(!field.value.trim()){field.value='';field.reportValidity();return}
-      }
-      Object.assign(q,{name:f.task.value.trim(),goal:+f.goal.value,unit:f.unit.value.trim(),done:Math.min(+f.done.value,+f.goal.value)});
-      save();modal.close();render();
-    };
-  }
-  function daily(action,i){
+  function chest(){
     if(newDay()){render();toast('Une nouvelle journée commence.');return}
-    const q=state.quests[i];
-    if(action==='chest'){
-      if(complete()<4||state.chest)return;
-      state.chest=true;state.shards+=dailyGems();play('loot');
-      popup('Coffre ouvert',`<div class="reveal">${icon('chest',67)}<h3>+${labelGems(dailyGems())}</h3>
-        <p>${sum(state.army)?'Tu peux les utiliser pour renforcer tes Ombres.':'Garde-les pour ta première Ombre.'}</p>${btn('Mes Ombres','page','army','primary wide')}</div>`);
-    }else{
-      if(!q||q.claimed)return;
-      if(action==='edit'){edit(i);return}
-      if(action==='plus')q.done=Math.min(q.done+1,q.goal);
-      if(action==='minus')q.done=Math.max(q.done-1,0);
-      if(action==='finish')q.done=q.goal;
-      if(action==='claim'&&q.done===q.goal){
-        q.claimed=true;
-        const before=level();state.xp+=questGain();
-        if(level()!==before){
-          play('level');
-          popup('Niveau supérieur',`<div class="reveal">${icon('swift',55)}<h3>Niveau ${level()} atteint</h3><p>+${questGain()} XP · Tu as ${(level()-before)*3} nouveaux points à répartir.</p>
-            ${btn('Continuer','close','','wide primary')}</div>`);
-        }else{toast(q.name+' · +'+questGain()+' XP'+(complete()===4?' · Ton coffre est prêt.':''));play('quest')}
-      }
-    }
+    if(complete()<4||state.chest)return;
+    state.chest=true;state.shards+=dailyGems();play('loot');
+    popup('Coffre ouvert',`<div class="reveal">${icon('chest',67)}<h3>+${labelGems(dailyGems())}</h3>
+      <p>${sum(state.army)?'Tu peux les utiliser pour renforcer tes Ombres.':'Garde-les pour ta première Ombre.'}</p>${btn('Mes Ombres','page','army','primary wide')}</div>`);
     save();render();
   }
+  const games=[
+    ['stones','Les 12 pierres','Duel','Prends 1, 2 ou 3 pierres. Si tu prends la dernière, tu perds.'],
+    ['runes','La rune intruse','Observation','Repère la rune différente. Quatre bonnes réponses sur six pour gagner.']
+  ];
+  const gameXP=()=>35+state.stats[1],gameGems=()=>2+Math.floor(state.stats[3]/3);
+  function lobby(){
+    return `<div class="game-list">${games.map(([id,name,kind,desc],i)=>`
+      <article class="pane quick-game ${id}">
+        ${i?'<span class="face nyx" aria-hidden="true"></span>':portrait(1)}
+        <div class="eyebrow">${kind} · ${state.won[i]} victoire${state.won[i]<=1?'':'s'}</div>
+        <h2>${name}</h2><p>${desc}</p>
+        <div class="game-action">${btn('Jouer','arcade',id,'primary')}<span>+${gameXP()} XP en cas de victoire</span></div>
+      </article>`).join('')}</div>
+      <h2 id="portals">${icon('gates',24)} Donjons</h2>${gallery(false)}`;
+  }
+  function arcade(id){
+    const i=games.findIndex(g=>g[0]===id);
+    if(i===-1)return;
+    Arcade.open(id,({won,text})=>{
+      newDay();
+      const before=level(),gain=won?gameXP():10,drop=won?gameGems():0,bonus=advance(i);
+      state.played[i]++;if(won)state.won[i]++;
+      state.xp+=gain+bonus;state.shards+=drop;
+      save();render();
+      const up=level()-before;
+      play(up?'level':won?'loot':'quest');
+      popup(games[i][1],`<div class="reveal">
+        ${icon(won?'star':'games',50)}
+        <h3>${won?'Victoire !':'Partie terminée'}</h3>
+        <p>${esc(text)}</p>
+        <div class="new-level">+${gain} XP${drop?' · +'+labelGems(drop):''}</div>
+        ${bonus?`<p>Défi du jour · +${bonus} XP</p>`:''}
+        ${up?`<div class="new-level">Niveau ${num(level())} · Rang ${rank()}</div>`:''}
+        ${btn('Rejouer','arcade',id,'primary wide')}
+        ${bonus&&complete()===4?btn('Voir le coffre','page','quests','wide'):'<button class="link wide" data-act="close">Retour</button>'}
+      </div>`);
+    });
+  }
+  function context(){
+    return {name:state.name,level:level(),rank:rank(),army:beasts.filter((_,i)=>state.army[i]).map(b=>b.name),
+      shards:state.shards,wins:sum(state.wins),played:sum(state.played)};
+  }
+  function chatReward(text){
+    newDay();
+    const before=level(),bonus=advance(2);
+    const normalized=text.toLocaleLowerCase('fr').normalize('NFC').replace(/\s+/gu,' ').trim();
+    // Compter les messages distincts sans dupliquer leur texte dans le compteur.
+    let fingerprint=2166136261;
+    for(const c of normalized)fingerprint=Math.imul(fingerprint^c.codePointAt(0),16777619);
+    const key=(fingerprint>>>0).toString(36);
+    const gain=state.rewarded.length<20&&!state.rewarded.includes(key)?5:0;
+    if(gain)state.rewarded.push(key);
+    state.xp+=gain+bonus;
+    const up=level()>before;
+    if(up)play('level');else play(bonus?'quest':'click');
+    if($('#game .badge-level'))$('#game .badge-level').textContent='Niv. '+num(level());
+    return [gain?'+'+gain+' XP':'',bonus?'Défi du jour +'+bonus+' XP':'',up?'Niveau '+level()+' · Rang '+rank():''].filter(Boolean).join(' · ');
+  }
+
   function tick(){
     const clock=$('#clock');if(!clock||!inGame)return;
     const now=new Date(),end=new Date(now);end.setHours(24,0,0,0);
@@ -185,8 +209,8 @@ const Player=(()=>{
   setInterval(()=>{
     if(document.hidden||!inGame)return;
     if(newDay()){
-      if($('#edit-quest')&&modal.open)modal.close();
-      render();
+      if(page==='chat')Guild.dailyReset();
+      else render();
     }else tick();
   },1000);
   function gallery(army){
@@ -195,7 +219,7 @@ const Player=(()=>{
     let intro='Chaque portail cache un gardien. Retiens l’ordre des runes pour briser son sceau.';
     if(army){
       if(pending)intro='L’Ombre de '+pending.name+' est encore là. Tu peux l’extraire.';
-      else if(n)intro=`${n===1?'Une Ombre combat':n+' Ombres combattent'} à tes côtés. Tu gagnes <b>${sum(state.army)*3} XP</b> de plus par victoire.`;
+      else if(n)intro=`${n===1?'Une Ombre combat':n+' Ombres combattent'} à tes côtés. Tu gagnes <b>${sum(state.army)*3} XP</b> de plus par victoire en donjon.`;
       else intro='Ta première Ombre t’attend dans la Crypte du givre.';
     }
     return `<p class="gallery-info">${intro}</p>
@@ -206,8 +230,8 @@ const Player=(()=>{
       const extract=btn('Extraire l’ombre','extract',i,'primary wide');
       let controls,reward;
       if(army){
-        reward=tier?`Niveau ${tier} · +${tier*3} XP par victoire`:won?'Prêt à te rejoindre':`Bats ${b.name} dans son donjon`;
-        controls=!won?btn('Voir les donjons','page','gates','wide'):!tier?extract:
+        reward=tier?`Niveau ${tier} · +${tier*3} XP par victoire en donjon`:won?'Prêt à te rejoindre':`Bats ${b.name} dans son donjon`;
+        controls=!won?btn('Voir les donjons','portals','','wide'):!tier?extract:
           tier===10?btn('Niveau max.','boost',i,'wide',true):btn(`Renforcer · ${price} ${icon('gem')}`,'boost',i,'primary wide',state.shards<price);
       }else{
         reward=`+${exp(i)} XP · +${labelGems(gems(i))}`;
@@ -281,8 +305,9 @@ const Player=(()=>{
   }
   function victory(i){
     fight=null;
-    const b=beasts[i],before=level(),gain=exp(i),drop=gems(i);
-    state.wins[i]++;state.xp+=gain;state.shards+=drop;
+    newDay();
+    const b=beasts[i],before=level(),gain=exp(i),drop=gems(i),bonus=advance(3);
+    state.wins[i]++;state.xp+=gain+bonus;state.shards+=drop;
     save();render();
     const up=level()-before;
     play(up?'level':'loot');
@@ -291,7 +316,8 @@ const Player=(()=>{
       <h3>${b.name} est tombé.</h3>
       ${state.army[i]?'':'<p>Son Ombre est encore là.</p>'}
       <p>+${gain} XP · +${labelGems(drop)} de mana</p>
-      ${up?`<div class="new-level">Niveau ${num(level())} · +${up*3} points d’attributs</div>`:''}
+      ${bonus?`<p>Défi du jour · +${bonus} XP</p>`:''}
+      ${up?`<div class="new-level">Niveau ${num(level())} · Rang ${rank()} · +${up*3} points d’attributs</div>`:''}
       ${!state.army[i]?btn('Extraire l’ombre','extract',i,'wide primary'):btn('Continuer','close','','wide primary')}
     </div>`,'battle');
   }
@@ -323,7 +349,9 @@ const Player=(()=>{
         state.stats[i]++;save();render();play('quest');break;
       case 'respec':
         state.stats.fill(0);save();modal.close();render();toast('Tu peux redistribuer tes points.');break;
-      case 'minus':case 'plus':case 'finish':case 'claim':case 'edit':case 'chest':daily(a,i);break;
+      case 'arcade':arcade(id);break;
+      case 'portals':go('games');$('#portals').scrollIntoView();break;
+      case 'chest':chest();break;
       case 'gate':start(i);break;
       case 'ready':ready();break;
       case 'study':study();break;
