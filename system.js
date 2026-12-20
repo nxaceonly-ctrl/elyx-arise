@@ -2,21 +2,10 @@
 // Fichiers classiques pour rendre l’application utilisable aussi depuis un dossier local.
 const $ = s => document.querySelector(s);
 const paths = {
-  games:'M7 6h10c2 0 3 2 3.5 4l1.5 7a2.3 2.3 0 0 1-4 2l-3-3H9l-3 3a2.3 2.3 0 0 1-4-2l1.5-7Q4 6 7 6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2',
-  chat:'M4 3h16q1 0 1 1v12q0 1-1 1h-9l-6 4v-4H4q-1 0-1-1V4q0-1 1-1ZM7 8h10M7 12h6',
   send:'M3 3l18 9-18 9 2-9ZM5 12h16',
-  sound: 'M11 4 5 9H2v6h3l6 5Zm4 5a4.5 4.5 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
-  mute: 'M11 4 5 9H2v6h3l6 5Zm5 5 6 6m0-6-6 6',
-  expand:'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
-  shrink:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
-  gear:'M10 2h4l.7 2.6 2 .97 2.5-.94 2 3.46-1.91 1.94v3.94l1.91 1.94-2 3.46-2.5-.94-2 .97L14 22h-4l-.7-2.6-2-.97-2.5.94-2-3.46 1.91-1.94v-3.94L2.8 8.09l2-3.46 2.5.94 2-.97zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
   x:'M5 5l14 14m0-14L5 19',yes:'m4 12 5 5L20 6',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
   edit:'m4 16 13-13 4 4L8 20l-5 1ZM14 6l4 4',
-  status:'M12 2c2 2 6 3.5 9 4v5c0 5-4 9-9 11-5-2-9-6-9-11V6c3-.5 7-2 9-4Zm0 5-3 5 3 4 3-4Z',
-  quests:'M16 5h4v16H4V5h4m0-2h8v4H8ZM8 12h8m-8 4h5',
   gates:'M2 21h20M4 21V10c0-4 6-7 8-8 2 1 8 4 8 8v11m-12 0V11c0-2 4-5 4-5s4 3 4 5v10M12 12v4',
-  army:'M4 8 2 4l7 4 3-6 3 6 7-4-2 4-1 8-7 6-7-6Zm3 3 3 2m4 0 3-2m-5 5v5',
-  gem:'m12 2 8 8-8 12-8-12zm0 0 3 8-3 12-3-12Zm-8 8h16',
   sword:'M3 21l6-6m-4-3 7 7M8 13 18 3l3-.2-.2 3.2L11 16',
   swift:'m14 2-11 12h8l-1 8 11-13h-8Z',
   heart:'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-10 13-10 13Zm-8-9h5l2-3 2 6 2-3h5',
@@ -31,23 +20,29 @@ const paths = {
   rune:'M12 2 5 9l7 7 7-7ZM5 15l7 7 7-7M12 2v14'
 };
 function icon(id,size=20) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Insignia[id]||`<path d="${paths[id]}"/>`}</svg>`;
 }
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const play = key => window.Sonorite?.play(key);
 const dayKey = (d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
 const key = 'arise.player.v1';
-const dailyGoals=[1,1,3,1];
-const freshQuests=()=>dailyGoals.map(goal=>({goal,done:0,claimed:false}));
+const dailyGoals=[1,1,3,1,1,2,1,3,5,2];
+function itinerary(date=new Date()){
+  // Jour civil local, insensible au changement d’heure.
+  const day=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
+  return [[0,1,5,6][day%4],[4,7][Math.floor(day/2)%2],[2,8][Math.floor(day/3)%2],
+    [3,9][Math.floor(day/5)%2]];
+}
+const freshQuests=(route=itinerary())=>route.map(i=>({goal:dailyGoals[i],done:0,claimed:false}));
 const visible=s=>typeof s==='string'&&/[^\s\p{C}\p{M}\u2800\u3164\uffa0]/u.test(s);
 const defaults = () => ({
   version:2,name:'',entered:false,sound:false,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,
   xp:0, stats:[0,0,0,0,0], shards:0,wins:[0,0,0],army:[0,0,0],
-  day:dayKey(),chest:false,quests:freshQuests(),
+  day:dayKey(),chest:false,route:itinerary(),quests:freshQuests(),floor:1,
   played:[0,0],won:[0,0],chats:{},rewarded:[]
 });
 function restore(s) {
-  const num=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9;
+  const num=n=>Number.isSafeInteger(n)&&n>=0;
   const list=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(num);
   const str=(v,n)=>typeof v==='string'&&v.length<=n&&visible(v);
   if(!s||![1,2].includes(s.version)||!str(s.day,20)||
@@ -71,11 +66,15 @@ function restore(s) {
   const safeMemo=m=>record(m)&&!m.memo&&[m.turns,m.hellos,m.lost,m.scene,m.path,m.end,m.riddle,m.misses,m.solved].every(num)&&
     m.scene<=4&&m.path<=3&&m.end<=1&&m.riddle<=8&&typeof m.solving==='boolean'&&
     typeof m.feeling==='string'&&typeof m.topic==='string'&&JSON.stringify(m).length<4096;
-  const safeChat=c=>record(c)&&safeMemo(c.memo)&&
+  const safeChat=c=>record(c)&&safeMemo(c.memo)&&(c.round===undefined||num(c.round))&&(c.day===undefined||str(c.day,20))&&
     Array.isArray(c.choices)&&c.choices.length<=5&&c.choices.every(t=>str(t,120))&&
-    Array.isArray(c.lines)&&c.lines.length<=31&&c.lines.every(m=>m&&typeof m.mine==='boolean'&&str(m.text,m.mine?180:900));
+    Array.isArray(c.lines)&&c.lines.length<=31&&c.lines.every(m=>m&&typeof m.mine==='boolean'&&str(m.text,m.mine?600:900)&&(!m.via||['local','online','story','greeting'].includes(m.via)));
+  // Les anciennes sauvegardes gardent leurs quatre quêtes jusqu’au prochain minuit.
+  if(s.route===undefined)s.route=[0,1,2,3];
+  if(s.floor===undefined)s.floor=1;
+  if(!num(s.floor)||s.floor<1||!list(s.route,4)||new Set(s.route).size!==4||s.route.some(i=>i>=dailyGoals.length))return null;
   if(!list(s.played,2)||!list(s.won,2)||s.won.some((v,i)=>v>s.played[i])||
-      !s.quests.every((q,i)=>q.goal===dailyGoals[i])||
+      !s.quests.every((q,i)=>q.goal===dailyGoals[s.route[i]])||
       !Array.isArray(s.rewarded)||s.rewarded.length>20||!s.rewarded.every(t=>str(t,600))||
       !record(s.chats)||!Object.entries(s.chats).every(([id,c])=>['yuna','kael','nyx'].includes(id)&&safeChat(c)))return null;
   if(!s.entered)s.name='';
@@ -101,7 +100,7 @@ function save(){
 function newDay(){
   if(state.day===dayKey())return false;
   state.day=dayKey();state.chest=false;
-  state.quests=freshQuests();state.rewarded=[];
+  state.route=itinerary();state.quests=freshQuests(state.route);state.rewarded=[];
   save();return true;
 }
 newDay();
@@ -243,7 +242,7 @@ function settings(focusName){
   $('#file').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
     try{
-      if(f.size>400000)throw Error();
+      if(f.size>650000)throw Error();
       const raw=restore(JSON.parse(await f.text()));
       if(!raw)throw Error();
       if(!modal.open||!form.isConnected)return;
@@ -301,6 +300,7 @@ identity.onsubmit=e=>{
   answer(true);
 };
 function home(){
+  Guild.leave();
   identify(false);
   modal.close();inGame=false;
   tabs.hidden=game.hidden=true;entry.hidden=false;$('#wake').hidden=true;
@@ -311,7 +311,7 @@ function home(){
   invitation.style.display='none';void invitation.offsetWidth;invitation.style.display='';
   play('open');
 }
-function answer(yes){
+function answer(yes,returnToChat=false){
   if(transitioning||inGame||invitation.hidden)return;
   if(!identity.hidden&&!yes){identify(false);$('[data-act="accept"]').focus();return}
   if(yes&&!state.entered&&!state.name){identify(true);return}
@@ -330,7 +330,7 @@ function answer(yes){
       state.entered=true;save();
       entry.hidden=true;game.hidden=tabs.hidden=false;inGame=true;
       document.body.classList.add('playing');
-      Player.go(destination);
+      Player.go(returnToChat?'chat':destination);
       setTimeout(()=>document.body.classList.remove('entering'),360);
     }else{
       $('#wake').hidden=false;

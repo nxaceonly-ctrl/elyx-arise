@@ -27,7 +27,8 @@ const Player=(()=>{
   let page='status',fight=null;
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const level=()=>1+Math.floor(state.xp/100);
-  const rank=()=>['E','D','C','B','A','S'][Math.min(5,Math.floor((level()-1)/2))];
+  const grade=l=>['E','D','C','B','A','S'][Math.floor((l-1)/2)]||'S+'+(Math.floor((l-1)/2)-5);
+  const rank=()=>grade(level());
   const points=()=>level()*3-sum(state.stats);
   const questGain=()=>25+2*state.stats[2]+state.stats[1];
   const dailyGems=()=>8+state.stats[4];
@@ -48,6 +49,7 @@ const Player=(()=>{
     window.scrollTo(0,0);
   }
   function render(){
+    Guild.leave();
     document.title='ARISE — '+titles[page];
     tabs.innerHTML=Object.entries(pages).map(([k,v])=>`<button data-act="page" data-id="${k}" ${page===k?'aria-current="page"':''}>${icon(k)}${v}</button>`).join('');
     game.innerHTML=`<div class="page-title"><h1>${titles[page]}</h1>
@@ -66,6 +68,7 @@ const Player=(()=>{
           <div class="eyebrow">Chasseur &nbsp; / &nbsp; Rang ${rank()}</div>
           <div class="nickname"><h2>${esc(state.name)}</h2>${cal('rename','Modifier le pseudo','','edit')}</div>
           <p>${role}</p>
+          <div class="next-step">Rang ${grade(level()+2)} au niveau ${level()+(level()%2?2:1)}</div>
         </div>
         <div class="profile-foot">
           <div class="level">Niveau <b>${num(level())}</b></div>
@@ -80,7 +83,7 @@ const Player=(()=>{
       </section>
       <button class="pane shortcut gate-short" data-act="page" data-id="games">
         ${portrait(1)}<span class="eyebrow">${icon('games')} Jouer</span>
-        <span class="sub-title">Jeux et donjons</span>
+        <span class="sub-title">Tour · Étage ${state.floor}</span>
       </button>
       <button class="pane shortcut gate-short" data-act="page" data-id="chat">
         <span class="face yuna" aria-hidden="true"></span><span class="eyebrow">${icon('chat')} Discuter</span>
@@ -89,7 +92,7 @@ const Player=(()=>{
     </div>`;
   }
   function info(){
-    popup('Attributs',`<p>Tu gagnes 3 points par niveau. Tous les deux niveaux, tu changes de rang, jusqu’au rang S.</p>
+    popup('Attributs',`<p>Tu gagnes 3 points par niveau. Ton rang monte tous les deux niveaux. Après S, tu passes S+1, S+2 et ainsi de suite.</p>
       <div class="effects">${attributes.map(([name,ic,desc],i)=>`<div>${icon(ic)}<div><b>${name} · +${state.stats[i]}</b><p class="muted">${desc}</p></div></div>`).join('')}</div>
       ${btn('Répartir à nouveau','respec','','wide',!sum(state.stats))}`);
   }
@@ -97,16 +100,23 @@ const Player=(()=>{
     ['Termine une partie des 12 pierres','Jouer','arcade','stones'],
     ['Termine une partie de la Rune intruse','Jouer','arcade','runes'],
     ['Envoie trois messages à la guilde','Discuter','page','chat'],
-    ['Bats un gardien de donjon','Voir les donjons','portals','']
+    ['Bats un gardien de donjon','Voir les donjons','portals',''],
+    ['Passe un étage de la tour','Gravir la tour','tower',''],
+    ['Termine deux mini-jeux','Jouer','page','games'],
+    ['Gagne un mini-jeu','Jouer','page','games'],
+    ['Gravis trois étages de la tour','Gravir la tour','tower',''],
+    ['Échange cinq messages à la guilde','Discuter','page','chat'],
+    ['Remporte deux donjons','Voir les donjons','portals','']
   ];
   // Même récompense que la quête soit terminée en jeu ou en conversation.
-  function advance(i){
-    const q=state.quests[i];
-    if(q.claimed)return 0;
-    q.done++;
-    if(q.done<q.goal)return 0;
-    q.claimed=true;
-    return questGain();
+  function advance(...events){
+    let bonus=0;
+    state.quests.forEach((q,i)=>{
+      if(q.claimed||!events.includes(state.route[i]))return;
+      q.done++;
+      if(q.done===q.goal){q.claimed=true;bonus+=questGain()}
+    });
+    return bonus;
   }
   function quests(){
     const left=4-complete();
@@ -117,7 +127,7 @@ const Player=(()=>{
       <div class="spread"><h2>Défis du jour</h2><span class="timer">${icon('clock',17)}<span id="clock"></span></span></div>
       <p class="muted">${!left?'Tu as terminé les quatre quêtes du jour.':'Chaque défi terminé te rapporte automatiquement '+questGain()+' XP de bonus.'}</p>
       ${state.quests.map((q,i)=>{
-        const [title,label,action,id]=objectives[i];
+        const [title,label,action,id]=objectives[state.route[i]];
         return `<div class="task">
           <div class="task-title"><b>${title}</b><span>${q.done} / ${q.goal}</span></div>
           ${line(q.done,q.goal)}
@@ -147,7 +157,7 @@ const Player=(()=>{
   ];
   const gameXP=()=>35+state.stats[1],gameGems=()=>2+Math.floor(state.stats[3]/3);
   function lobby(){
-    return `<div class="game-list">${games.map(([id,name,kind,desc],i)=>`
+    return Tower.card(state.floor,...towerPrize())+`<div class="game-list">${games.map(([id,name,kind,desc],i)=>`
       <article class="pane quick-game ${id}">
         ${i?'<span class="face nyx" aria-hidden="true"></span>':portrait(1)}
         <div class="eyebrow">${kind} · ${state.won[i]} victoire${state.won[i]<=1?'':'s'}</div>
@@ -156,12 +166,34 @@ const Player=(()=>{
       </article>`).join('')}</div>
       <h2 id="portals">${icon('gates',24)} Donjons</h2>${gallery(false)}`;
   }
+  function towerPrize(){
+    const boss=state.floor%5===0;
+    return [(boss?115:38)+Math.floor(Math.log2(state.floor))*2+Math.floor(Math.sqrt(state.stats[1])),boss?8:2];
+  }
+  function climb(){
+    const floor=state.floor;
+    Tower.open(floor,({name})=>{
+      if(floor!==state.floor)return;
+      newDay();
+      const [xp,gems]=towerPrize(),before=level(),bonus=advance(4,7);
+      state.floor++;state.xp+=xp+bonus;state.shards+=gems;
+      save();render();play(before!==level()?'level':'loot');
+      popup('Étage '+floor+' franchi',`<div class="reveal">${icon('gates',48)}
+        <h3>${esc(name)}</h3>
+        <p>+${xp} XP · +${labelGems(gems)}</p>
+        ${bonus?`<p>Défi du jour · +${bonus} XP</p>`:''}
+        ${before!==level()?`<div class="new-level">Niveau ${num(level())} · Rang ${rank()}</div>`:''}
+        ${btn('Étage '+state.floor,'tower','','primary wide')}
+        <button data-act="close" class="link wide">Faire une pause</button>
+      </div>`);
+    });
+  }
   function arcade(id){
     const i=games.findIndex(g=>g[0]===id);
     if(i===-1)return;
     Arcade.open(id,({won,text})=>{
       newDay();
-      const before=level(),gain=won?gameXP():10,drop=won?gameGems():0,bonus=advance(i);
+      const before=level(),gain=won?gameXP():10,drop=won?gameGems():0,bonus=advance(i,5,won?6:null);
       state.played[i]++;if(won)state.won[i]++;
       state.xp+=gain+bonus;state.shards+=drop;
       save();render();
@@ -180,12 +212,12 @@ const Player=(()=>{
     });
   }
   function context(){
-    return {name:state.name,level:level(),rank:rank(),army:beasts.filter((_,i)=>state.army[i]).map(b=>b.name),
+    return {name:state.name,floor:state.floor,level:level(),rank:rank(),army:beasts.filter((_,i)=>state.army[i]).map(b=>b.name),
       shards:state.shards,wins:sum(state.wins),played:sum(state.played)};
   }
   function chatReward(text){
     newDay();
-    const before=level(),bonus=advance(2);
+    const before=level(),bonus=advance(2,8);
     const normalized=text.toLocaleLowerCase('fr').normalize('NFC').replace(/\s+/gu,' ').trim();
     // Compter les messages distincts sans dupliquer leur texte dans le compteur.
     let fingerprint=2166136261;
@@ -306,7 +338,7 @@ const Player=(()=>{
   function victory(i){
     fight=null;
     newDay();
-    const b=beasts[i],before=level(),gain=exp(i),drop=gems(i),bonus=advance(3);
+    const b=beasts[i],before=level(),gain=exp(i),drop=gems(i),bonus=advance(3,9);
     state.wins[i]++;state.xp+=gain+bonus;state.shards+=drop;
     save();render();
     const up=level()-before;
@@ -349,6 +381,7 @@ const Player=(()=>{
         state.stats[i]++;save();render();play('quest');break;
       case 'respec':
         state.stats.fill(0);save();modal.close();render();toast('Tu peux redistribuer tes points.');break;
+      case 'tower':climb();break;
       case 'arcade':arcade(id);break;
       case 'portals':go('games');$('#portals').scrollIntoView();break;
       case 'chest':chest();break;
@@ -363,3 +396,13 @@ const Player=(()=>{
   modal.addEventListener('close',()=>{if(!modal.open)fight=null});
   return {go,render,act,key(k){if(/^[1-4]$/.test(k))hit(Number(k)-1)}};
 })();
+
+// Seule une demande OpenRouter commencée dans cet onglet peut rouvrir la guilde.
+if(typeof location!=='undefined'&&location.search){
+  Voices.resume().then(session=>{
+    if(!session)return;
+    Guild.online(session);
+    if(inGame)Player.go('chat');else answer(true,true);
+    toast('IA en ligne activée. Envoie ton message quand tu veux.');
+  }).catch(()=>toast('Connexion OpenRouter interrompue. Tu peux reprendre depuis la guilde.'));
+}

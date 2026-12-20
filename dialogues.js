@@ -278,13 +278,14 @@ const Dialogues = (() => {
       return out({yuna:'Kaël a accroché sa carte à l’envers. Ça fait deux jours que Nyx et moi on attend qu’il remarque.', kael:'Yuna dit qu’elle n’a peur de rien. Demande à Nyx ce qui s’est passé avec l’araignée de la cuisine.', nyx:'Yuna rapporte les brioches. Kaël les compte. J’en cache une pour toi.'}[id], [profile, secret, tale.title]);
 
     if (/rang|niveau|statut|progression|mon profil/.test(t)) {
-      const next = ['E','D','C','B','A','S'].indexOf(grade) + 1;
-      return out(`${name}, tu es au niveau ${level}, rang ${grade}. ` + (next < 6
-        ? `Le rang ${'EDCBAS'[next]} t’attend au niveau ${next * 2 + 1}.`
-        : 'Tu as atteint le rang S. Ton niveau peut encore monter.'), [xp, gates, army]);
+      const index=Math.floor((level-1)/2)+1;
+      const next='EDCBAS'[index]||'S+'+(index-5);
+      return out(`${name}, tu es au niveau ${level}, rang ${grade}. Le rang ${next} t’attend au niveau ${index*2+1}.`,[xp,gates,army]);
     }
+    if (/\btour\b|etage/.test(t))
+      return out(`On en est à l’étage ${ctx.floor||1}. Tous les cinq étages, un gardien t’attend avec trois épreuves. Et si tu te trompes, tu peux recommencer.`,[rank,'Les donjons',tale.title]);
     if (/quete|coffre|defi du jour/.test(t))
-      return out('Pour le coffre du jour, termine une partie de chaque jeu, envoie trois messages à la guilde et bats un gardien. Chaque quête te rapporte au moins 25 XP.', [stones, odd, gates]);
+      return out('Les quatre défis du coffre changent à minuit. Ouvre l’onglet Quêtes pour voir ceux du jour. Chaque quête te rapporte au moins 25 XP.', [stones, odd, gates]);
     if (/message|parler|discussion|bavard/.test(t))
       return out('Le Système compte les vingt premiers messages différents que tu envoies à la guilde chaque jour. Chacun vaut 5 XP. J’espère que tu resteras un peu après.', [tale.title, 'Le coffre du jour', ask]);
     if (/\b(xp|exp|experience|level|bonus)\b|monter|gagner.*point/.test(t))
